@@ -8,7 +8,7 @@ from datetime import datetime, timezone, timedelta
 from jose import jwt
 from app.core.config import settings
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)
 
 def hash_password(password):
     return pwd_context.hash(password)
@@ -20,6 +20,12 @@ def create_access_token(data:dict):
     expire = datetime.now(timezone.utc)+timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp":expire})
     return jwt.encode(to_encode, settings.SECRET_KEY, settings.ALGORITHM)
+
+def create_refresh_token(data:dict):
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc)+timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    to_encode.update({"exp":expire})
+    return jwt.encode(to_encode,settings.REFRESH_SECRET_KEY, settings.ALGORITHM)
 
 async def register_user(db:AsyncSession, data:UserRegister):
     result = await db.execute(select(User).where(User.email==data.email))
@@ -40,4 +46,8 @@ async def login_user(db:AsyncSession, data:UserLogin):
     if not verify_password(data.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="invalid credentials")
     token = create_access_token(data={"sub":str(user.id)})
-    return{"access_token":token, "token_type":"bearer"}
+    return{
+        "access_token":token, 
+        "refresh_token":create_refresh_token(data={"sub":str(user.id)}),
+        "token_type":"bearer"
+        }

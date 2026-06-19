@@ -2,3 +2,8 @@
 __pycache__/
 *.pyc
 .venv
+venv/
+chroma_db/
+uploaded_files/
+.pytest_cache/
+*.log
